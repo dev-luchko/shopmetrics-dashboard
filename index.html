@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShopMetrics — Sales Dashboard Demo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg:         #0d0f14;
+      --bg2:        #13161e;
+      --bg3:        #1a1e28;
+      --border:     rgba(255,255,255,0.07);
+      --border2:    rgba(255,255,255,0.12);
+      --text:       #f0f2f8;
+      --text-dim:   #8892aa;
+      --text-muted: #4a5268;
+      --green:      #00e5a0;  --green-dim:  rgba(0,229,160,0.12);
+      --red:        #ff4d6d;  --red-dim:    rgba(255,77,109,0.12);
+      --blue:       #4d9fff;  --blue-dim:   rgba(77,159,255,0.12);
+      --yellow:     #ffd166;  --yellow-dim: rgba(255,209,102,0.12);
+      --violet:     #b57aff;  --violet-dim: rgba(181,122,255,0.12);
+      --font: 'DM Sans', sans-serif;
+      --mono: 'DM Mono', monospace;
+      --r: 12px; --rl: 18px;
+    }
+
+    html { font-size: 14px; }
+    body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+
+    .layout { display: grid; grid-template-columns: 220px 1fr; grid-template-rows: auto 1fr; min-height: 100vh; }
+
+    /* ===== SIDEBAR ===== */
+    .sidebar { grid-row: 1/3; background: var(--bg2); border-right: 1px solid var(--border); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+    .sidebar-logo { padding: 22px 20px 18px; border-bottom: 1px solid var(--border); }
+    .logo-mark { display: flex; align-items: center; gap: 10px; }
+    .logo-icon { width: 34px; height: 34px; background: linear-gradient(135deg,var(--green),var(--blue)); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+    .logo-text { font-size: 15px; font-weight: 700; letter-spacing: -.3px; }
+    .logo-sub  { font-size: 10px; color: var(--text-muted); font-family: var(--mono); margin-top: 1px; }
+    .sidebar-nav { padding: 14px 12px; flex: 1; }
+    .nav-label { font-size: 10px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-muted); padding: 8px 8px 4px; margin-top: 6px; }
+    .nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 8px; color: var(--text-dim); font-size: 13px; font-weight: 500; cursor: pointer; transition: all .15s; margin-bottom: 2px; user-select: none; }
+    .nav-item:hover { background: var(--bg3); color: var(--text); }
+    .nav-item.active { background: rgba(0,229,160,0.1); color: var(--green); }
+    .nav-item .ni { font-size: 16px; width: 20px; text-align: center; }
+    .nav-badge { margin-left: auto; background: var(--red); color: #fff; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 10px; }
+    .sidebar-footer { padding: 14px 12px; border-top: 1px solid var(--border); }
+    .user-card { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; background: var(--bg3); }
+    .user-avatar { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg,var(--violet),var(--blue)); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #fff; flex-shrink: 0; }
+    .user-name { font-size: 12px; font-weight: 600; }
+    .user-role { font-size: 10px; color: var(--text-muted); }
+
+    /* ===== TOPBAR ===== */
+    .topbar { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 13px 24px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 50; }
+    .topbar-title { font-size: 16px; font-weight: 700; letter-spacing: -.3px; }
+    .topbar-sub   { font-size: 11px; color: var(--text-muted); font-family: var(--mono); margin-top: 2px; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+    .lang-switcher { display: flex; background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    .lang-btn { padding: 6px 12px; font-size: 11px; font-weight: 600; font-family: var(--mono); color: var(--text-dim); background: transparent; border: none; cursor: pointer; transition: all .15s; }
+    .lang-btn:hover { color: var(--text); background: rgba(255,255,255,0.05); }
+    .lang-btn.active { background: var(--green); color: #000; }
+    .period-filter { display: flex; background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    .period-btn { padding: 6px 14px; font-size: 11px; font-weight: 600; color: var(--text-dim); background: transparent; border: none; cursor: pointer; transition: all .15s; font-family: var(--mono); }
+    .period-btn:hover { color: var(--text); background: rgba(255,255,255,0.05); }
+    .period-btn.active { background: var(--blue); color: #fff; }
+
+    /* ===== ЭКРАНЫ ===== */
+    .screen { display: none; padding: 22px 24px; flex-direction: column; gap: 18px; }
+    .screen.active { display: flex; }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+    .screen.active > * { animation: fadeUp .3s ease-out both; }
+    .screen.active > *:nth-child(1){animation-delay:.02s}
+    .screen.active > *:nth-child(2){animation-delay:.07s}
+    .screen.active > *:nth-child(3){animation-delay:.12s}
+    .screen.active > *:nth-child(4){animation-delay:.17s}
+
+    /* ===== КАРТОЧКИ ===== */
+    .card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--rl); padding: 20px; }
+    .card-title { font-size: 14px; font-weight: 700; letter-spacing: -.2px; }
+    .card-sub   { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+    .card-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 16px; }
+
+    /* ===== KPI ===== */
+    .kpi-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; }
+    .kpi-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--rl); padding: 18px 20px; position: relative; overflow: hidden; transition: border-color .2s,transform .2s; }
+    .kpi-card:hover { border-color: var(--border2); transform: translateY(-2px); }
+    .kpi-card::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; }
+    .kpi-card.green::before  { background: linear-gradient(90deg,var(--green),transparent); }
+    .kpi-card.blue::before   { background: linear-gradient(90deg,var(--blue),transparent); }
+    .kpi-card.yellow::before { background: linear-gradient(90deg,var(--yellow),transparent); }
+    .kpi-card.violet::before { background: linear-gradient(90deg,var(--violet),transparent); }
+    .kpi-head  { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+    .kpi-icon  { width: 36px; height: 36px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 17px; }
+    .kpi-card.green  .kpi-icon { background: var(--green-dim); }
+    .kpi-card.blue   .kpi-icon { background: var(--blue-dim); }
+    .kpi-card.yellow .kpi-icon { background: var(--yellow-dim); }
+    .kpi-card.violet .kpi-icon { background: var(--violet-dim); }
+    .kpi-delta { font-size: 11px; font-weight: 700; font-family: var(--mono); padding: 3px 8px; border-radius: 6px; }
+    .kpi-delta.up   { background: var(--green-dim); color: var(--green); }
+    .kpi-delta.down { background: var(--red-dim);   color: var(--red); }
+    .kpi-value { font-size: 24px; font-weight: 700; letter-spacing: -1px; line-height: 1; margin-bottom: 4px; }
+    .kpi-label { font-size: 11px; color: var(--text-muted); font-weight: 500; }
+
+    /* ===== ГРАФИКИ ===== */
+    .charts-row { display: grid; grid-template-columns: 1fr 320px; gap: 14px; }
+    .chart-legend { display: flex; gap: 12px; }
+    .legend-item  { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-dim); }
+    .legend-dot   { width: 8px; height: 8px; border-radius: 50%; }
+    .chart-wrap   { position: relative; height: 210px; }
+    .donut-wrap   { position: relative; height: 170px; margin-bottom: 14px; }
+    .donut-center { position: absolute; top:50%; left:50%; transform:translate(-50%,-50%); text-align:center; pointer-events:none; }
+    .donut-center-val   { font-size: 20px; font-weight: 700; letter-spacing: -.5px; line-height: 1; }
+    .donut-center-label { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+    .donut-legend { display: flex; flex-direction: column; gap: 7px; }
+    .donut-legend-item  { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+    .donut-legend-color { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+    .donut-legend-name  { color: var(--text-dim); flex: 1; }
+    .donut-legend-val   { font-weight: 600; font-family: var(--mono); font-size: 11px; }
+
+    /* ===== ТАБЛИЦЫ ===== */
+    .tbl-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--rl); overflow: hidden; }
+    .tbl-topbar { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+    .tbl-search { display: flex; align-items: center; gap: 8px; background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; }
+    .tbl-search input { background: transparent; border: none; outline: none; color: var(--text); font-size: 12px; font-family: var(--font); width: 160px; }
+    .tbl-search input::placeholder { color: var(--text-muted); }
+    .tbl-head { display: grid; padding: 10px 20px; background: var(--bg3); border-bottom: 1px solid var(--border); }
+    .th { font-size: 10px; font-weight: 600; letter-spacing: .8px; text-transform: uppercase; color: var(--text-muted); }
+    .tbl-row { display: grid; padding: 12px 20px; border-bottom: 1px solid var(--border); align-items: center; transition: background .15s; cursor: default; }
+    .tbl-row:last-child { border-bottom: none; }
+    .tbl-row:hover { background: var(--bg3); }
+    .td { font-size: 12px; color: var(--text-dim); }
+    .td-main   { font-size: 13px; font-weight: 600; color: var(--text); }
+    .td-sub    { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+    .td-mono   { font-family: var(--mono); font-size: 12px; }
+    .td-amount { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--text); }
+
+    /* Статусы */
+    .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 6px; font-size: 11px; font-weight: 600; }
+    .badge-green  { background: var(--green-dim);  color: var(--green); }
+    .badge-yellow { background: var(--yellow-dim); color: var(--yellow); }
+    .badge-red    { background: var(--red-dim);    color: var(--red); }
+    .badge-blue   { background: var(--blue-dim);   color: var(--blue); }
+
+    .btn-sm { padding: 4px 12px; border: 1px solid var(--border2); border-radius: 6px; background: transparent; color: var(--text-dim); font-size: 11px; font-family: var(--font); cursor: pointer; transition: all .15s; }
+    .btn-sm:hover { background: var(--bg3); color: var(--text); border-color: var(--green); }
+
+    /* ===== НИЖНИЙ РЯД ===== */
+    .bottom-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .progress-list { display: flex; flex-direction: column; gap: 13px; }
+    .progress-header { display: flex; justify-content: space-between; margin-bottom: 5px; }
+    .progress-name { font-size: 12px; font-weight: 500; color: var(--text-dim); }
+    .progress-val  { font-size: 11px; font-family: var(--mono); color: var(--text-muted); }
+    .progress-bar  { height: 5px; background: var(--bg3); border-radius: 3px; overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: 3px; transition: width 1s cubic-bezier(.4,0,.2,1); }
+    .top-list { display: flex; flex-direction: column; gap: 9px; }
+    .top-item { display: flex; align-items: center; gap: 12px; padding: 9px 12px; background: var(--bg3); border-radius: 10px; border: 1px solid var(--border); }
+    .top-rank    { font-size: 11px; font-weight: 700; font-family: var(--mono); color: var(--text-muted); width: 18px; text-align: center; }
+    .top-emoji   { font-size: 19px; }
+    .top-info    { flex: 1; }
+    .top-name    { font-size: 12px; font-weight: 600; }
+    .top-sold    { font-size: 10px; color: var(--text-muted); margin-top: 1px; }
+    .top-revenue { font-size: 12px; font-weight: 700; font-family: var(--mono); color: var(--green); }
+
+    /* ===== ТОВАРЫ ===== */
+    .products-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(200px,1fr)); gap: 14px; }
+    .product-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--rl); padding: 18px; transition: border-color .2s,transform .2s; }
+    .product-card:hover { border-color: var(--border2); transform: translateY(-2px); }
+    .product-emoji { font-size: 36px; margin-bottom: 12px; }
+    .product-name  { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+    .product-cat   { font-size: 11px; color: var(--text-muted); margin-bottom: 12px; }
+    .product-price { font-size: 18px; font-weight: 700; font-family: var(--mono); color: var(--green); margin-bottom: 8px; }
+    .product-stock { font-size: 11px; display: flex; align-items: center; gap: 5px; }
+    .stock-dot     { width: 7px; height: 7px; border-radius: 50%; }
+
+    /* ===== КЛИЕНТЫ ===== */
+    .customers-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(240px,1fr)); gap: 14px; }
+    .customer-card  { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--rl); padding: 20px; text-align: center; transition: border-color .2s,transform .2s; }
+    .customer-card:hover { border-color: var(--border2); transform: translateY(-2px); }
+    .customer-avatar { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 700; color: #fff; margin: 0 auto 12px; }
+    .customer-name  { font-size: 14px; font-weight: 700; margin-bottom: 3px; }
+    .customer-email { font-size: 11px; color: var(--text-muted); margin-bottom: 14px; font-family: var(--mono); }
+    .customer-stats { display: flex; justify-content: space-around; padding-top: 12px; border-top: 1px solid var(--border); }
+    .cstat-val   { font-size: 16px; font-weight: 700; font-family: var(--mono); }
+    .cstat-label { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+
+    /* ===== ПЛАТЕЖИ ===== */
+    .payments-summary { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; }
+    .pay-method-item  { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--bg3); border-radius: 10px; border: 1px solid var(--border); margin-bottom: 8px; }
+    .pay-method-item:last-child { margin-bottom: 0; }
+    .pay-icon  { font-size: 22px; width: 34px; text-align: center; }
+    .pay-info  { flex: 1; }
+    .pay-name  { font-size: 13px; font-weight: 600; }
+    .pay-count { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+    .pay-amount{ font-size: 13px; font-weight: 700; font-family: var(--mono); color: var(--green); }
+
+    /* ===== АДАПТИВ ===== */
+    @media (max-width: 1100px) { .kpi-grid { grid-template-columns: repeat(2,1fr); } .charts-row { grid-template-columns: 1fr; } }
+    @media (max-width: 768px) { .layout { grid-template-columns: 1fr; } .sidebar { display: none; } .kpi-grid { grid-template-columns: repeat(2,1fr); } .bottom-row, .payments-summary { grid-template-columns: 1fr; } .screen { padding: 14px; } .topbar { padding: 12px 16px; } }
+  </style>
+</head>
+<body>
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-mark">
+        <div class="logo-icon">📊</div>
+        <div><div class="logo-text">ShopMetrics</div><div class="logo-sub">v2.4.1 · demo</div></div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-label" data-i18n="nav_main">Hlavní</div>
+      <div class="nav-item active" data-screen="dashboard" onclick="goTo('dashboard',this)"><span class="ni">📊</span><span data-i18n="nav_dashboard">Dashboard</span></div>
+
+      <div class="nav-label" data-i18n="nav_store">Obchod</div>
+      <div class="nav-item" data-screen="orders" onclick="goTo('orders',this)"><span class="ni">📦</span><span data-i18n="nav_orders">Objednávky</span><span class="nav-badge">3</span></div>
+      <div class="nav-item" data-screen="products" onclick="goTo('products',this)"><span class="ni">🛍️</span><span data-i18n="nav_products">Produkty</span></div>
+      <div class="nav-item" data-screen="customers" onclick="goTo('customers',this)"><span class="ni">👥</span><span data-i18n="nav_customers">Zákazníci</span></div>
+
+      <div class="nav-label" data-i18n="nav_finance">Finance</div>
+      <div class="nav-item" data-screen="payments" onclick="goTo('payments',this)"><span class="ni">💳</span><span data-i18n="nav_payments">Platby</span></div>
+
+      <div class="nav-label" data-i18n="nav_settings">Nastavení</div>
+      <div class="nav-item" data-screen="settings" onclick="goTo('settings',this)"><span class="ni">⚙️</span><span data-i18n="nav_config">Konfigurace</span></div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-card">
+        <div class="user-avatar">AD</div>
+        <div><div class="user-name">Admin</div><div class="user-role" data-i18n="user_role">Správce</div></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div>
+      <div class="topbar-title" id="topbar-title">Přehled prodejů</div>
+      <div class="topbar-sub"   id="topbar-sub">aktualizováno právě teď</div>
+    </div>
+    <div class="topbar-right">
+      <div class="lang-switcher">
+        <button class="lang-btn active" onclick="setLang('cs')">CS</button>
+        <button class="lang-btn"        onclick="setLang('en')">EN</button>
+        <button class="lang-btn"        onclick="setLang('ru')">RU</button>
+      </div>
+      <div class="period-filter" id="period-filter">
+        <button class="period-btn active" onclick="setPeriod(7)">7</button>
+        <button class="period-btn"        onclick="setPeriod(30)">30</button>
+        <button class="period-btn"        onclick="setPeriod(90)">90</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- DASHBOARD -->
+  <div class="screen active" id="screen-dashboard">
+    <div class="kpi-grid" id="kpi-grid"></div>
+    <div class="charts-row">
+      <div class="card">
+        <div class="card-header">
+          <div><div class="card-title" data-i18n="chart_sales_title">Tržby v čase</div><div class="card-sub" data-i18n="chart_sales_sub">Denní obrat</div></div>
+          <div class="chart-legend">
+            <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div><span data-i18n="legend_revenue">Tržby</span></div>
+            <div class="legend-item"><div class="legend-dot" style="background:var(--blue)"></div><span data-i18n="legend_orders">Objednávky</span></div>
+          </div>
+        </div>
+        <div class="chart-wrap"><canvas id="salesChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div><div class="card-title" data-i18n="chart_cat_title">Kategorie</div><div class="card-sub" data-i18n="chart_cat_sub">Podíl tržeb</div></div></div>
+        <div class="donut-wrap"><canvas id="donutChart"></canvas><div class="donut-center"><div class="donut-center-val" id="donut-val">—</div><div class="donut-center-label" data-i18n="donut_label">celkem</div></div></div>
+        <div class="donut-legend" id="donut-legend"></div>
+      </div>
+    </div>
+    <div class="bottom-row">
+      <div class="card">
+        <div class="card-header"><div><div class="card-title" data-i18n="regions_title">Prodeje podle regionů</div><div class="card-sub" data-i18n="regions_sub">% z obratu</div></div></div>
+        <div class="progress-list" id="regions-list"></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div><div class="card-title" data-i18n="top_title">Top produkty</div><div class="card-sub" data-i18n="top_sub">Nejprodávanější</div></div></div>
+        <div class="top-list" id="top-products"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ЗАКАЗЫ -->
+  <div class="screen" id="screen-orders">
+    <div class="tbl-card">
+      <div class="tbl-topbar">
+        <div><div class="card-title" data-i18n="nav_orders">Objednávky</div><div class="card-sub" data-i18n="orders_sub">Správa objednávek</div></div>
+        <div class="tbl-search"><span style="color:var(--text-muted)">🔍</span><input type="text" id="orders-search" placeholder="Hledat..." oninput="filterOrders(this.value)"></div>
+      </div>
+      <div class="tbl-head" style="grid-template-columns:1.8fr 1.2fr 1fr 1fr 100px">
+        <div class="th" data-i18n="th_customer">Zákazník</div><div class="th" data-i18n="th_product">Produkt</div>
+        <div class="th" data-i18n="th_amount">Částka</div><div class="th" data-i18n="th_status">Stav</div><div class="th"></div>
+      </div>
+      <div id="orders-body"></div>
+    </div>
+  </div>
+
+  <!-- ТОВАРЫ -->
+  <div class="screen" id="screen-products">
+    <div><div class="card-title" data-i18n="nav_products">Produkty</div><div class="card-sub" data-i18n="products_sub">Katalog zboží</div></div>
+    <div class="products-grid" id="products-grid"></div>
+  </div>
+
+  <!-- КЛИЕНТЫ -->
+  <div class="screen" id="screen-customers">
+    <div><div class="card-title" data-i18n="nav_customers">Zákazníci</div><div class="card-sub" data-i18n="customers_sub">Registrovaní uživatelé</div></div>
+    <div class="customers-grid" id="customers-grid"></div>
+  </div>
+
+  <!-- ПЛАТЕЖИ -->
+  <div class="screen" id="screen-payments">
+    <div class="payments-summary" id="payments-kpi"></div>
+    <div class="bottom-row">
+      <div class="card">
+        <div class="card-header"><div><div class="card-title" data-i18n="pay_methods_title">Způsoby platby</div><div class="card-sub" data-i18n="pay_methods_sub">Rozložení transakcí</div></div></div>
+        <div id="pay-methods"></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div><div class="card-title" data-i18n="pay_recent_title">Poslední transakce</div><div class="card-sub" data-i18n="pay_recent_sub">Přehled plateb</div></div></div>
+        <div id="pay-recent-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- НАСТРОЙКИ -->
+  <div class="screen" id="screen-settings">
+    <div class="card">
+      <div class="card-header"><div><div class="card-title" data-i18n="nav_config">Konfigurace</div><div class="card-sub" data-i18n="settings_sub">Nastavení systému</div></div></div>
+      <div id="settings-list"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const I18N = {
+  cs:{
+    nav_main:'Hlavní',nav_dashboard:'Dashboard',nav_store:'Obchod',nav_orders:'Objednávky',nav_products:'Produkty',nav_customers:'Zákazníci',nav_finance:'Finance',nav_payments:'Platby',nav_settings:'Nastavení',nav_config:'Konfigurace',
+    user_role:'Správce',topbar_sub:'aktualizováno právě teď',
+    chart_sales_title:'Tržby v čase',chart_sales_sub:'Denní obrat',legend_revenue:'Tržby',legend_orders:'Objednávky',
+    chart_cat_title:'Kategorie',chart_cat_sub:'Podíl tržeb',donut_label:'celkem',
+    regions_title:'Prodeje podle regionů',regions_sub:'% z obratu',top_title:'Top produkty',top_sub:'Nejprodávanější',
+    orders_sub:'Správa objednávek',products_sub:'Katalog zboží',customers_sub:'Registrovaní uživatelé',
+    th_customer:'Zákazník',th_product:'Produkt',th_amount:'Částka',th_status:'Stav',btn_view:'Detail',
+    pay_methods_title:'Způsoby platby',pay_methods_sub:'Rozložení transakcí',pay_recent_title:'Poslední transakce',pay_recent_sub:'Přehled plateb',
+    settings_sub:'Nastavení systému',
+    kpi_labels:['Tržby celkem','Objednávky','Prům. objednávka','Konverze'],
+    status:{paid:'Zaplaceno',pending:'Čeká',cancelled:'Zrušeno',shipped:'Odesláno'},
+    months:['Led','Úno','Bře','Dub','Kvě','Čer','Čec','Srp','Zář','Říj','Lis','Pro'],
+    categories:['Elektronika','Oblečení','Jídlo & Pití','Domácnost','Sport'],
+    regions:['Praha','Brno','Ostrava','Plzeň','Liberec'],
+    products:[
+      {emoji:'💻',name:'MacBook Pro 14"',cat:'Elektronika',price:'32 490 Kč',stock:14},
+      {emoji:'📱',name:'iPhone 15 Pro',cat:'Elektronika',price:'28 990 Kč',stock:32},
+      {emoji:'🎧',name:'AirPods Pro',cat:'Elektronika',price:'5 990 Kč',stock:87},
+      {emoji:'⌨️',name:'Mech. klávesnice',cat:'Periferie',price:'3 290 Kč',stock:45},
+      {emoji:'🖥️',name:'Monitor 4K 27"',cat:'Periferie',price:'14 990 Kč',stock:8},
+      {emoji:'🖱️',name:'Herní myš',cat:'Periferie',price:'1 890 Kč',stock:63},
+      {emoji:'📷',name:'Fotoaparát Sony',cat:'Elektronika',price:'42 900 Kč',stock:5},
+      {emoji:'🔋',name:'Power bank 20k',cat:'Doplňky',price:'1 290 Kč',stock:124},
+    ],
+    top_products:[{emoji:'💻',name:'MacBook Pro 14"',sold:'142 ks'},{emoji:'📱',name:'iPhone 15 Pro',sold:'289 ks'},{emoji:'🎧',name:'AirPods Pro',sold:'534 ks'},{emoji:'⌨️',name:'Mech. klávesnice',sold:'98 ks'}],
+    customers:[
+      {name:'Tomáš Novák',email:'t.novak@email.cz',orders:12,spent:'142 800 Kč',color:'#4d9fff'},
+      {name:'Jana Horáková',email:'j.horakova@email.cz',orders:8,spent:'98 400 Kč',color:'#b57aff'},
+      {name:'Petr Svoboda',email:'p.svoboda@email.cz',orders:24,spent:'287 600 Kč',color:'#00e5a0'},
+      {name:'Eva Procházková',email:'e.prochazkova@seznam.cz',orders:5,spent:'44 200 Kč',color:'#ffd166'},
+      {name:'Martin Krejčí',email:'m.krejci@gmail.com',orders:17,spent:'198 100 Kč',color:'#ff4d6d'},
+      {name:'Lucie Dvořáková',email:'l.dvorakova@email.cz',orders:31,spent:'412 300 Kč',color:'#00e5a0'},
+    ],
+    orders:[
+      {id:'#10482',customer:'Tomáš Novák',pIdx:0,amount:'32 490 Kč',status:'paid',date:'19.05.2025'},
+      {id:'#10481',customer:'Jana Horáková',pIdx:1,amount:'28 990 Kč',status:'shipped',date:'18.05.2025'},
+      {id:'#10480',customer:'Petr Svoboda',pIdx:2,amount:'5 990 Kč',status:'pending',date:'18.05.2025'},
+      {id:'#10479',customer:'Eva Procházková',pIdx:3,amount:'3 290 Kč',status:'paid',date:'17.05.2025'},
+      {id:'#10478',customer:'Martin Krejčí',pIdx:0,amount:'32 490 Kč',status:'cancelled',date:'17.05.2025'},
+      {id:'#10477',customer:'Lucie Dvořáková',pIdx:1,amount:'28 990 Kč',status:'paid',date:'16.05.2025'},
+      {id:'#10476',customer:'Tomáš Novák',pIdx:4,amount:'14 990 Kč',status:'shipped',date:'16.05.2025'},
+      {id:'#10475',customer:'Jana Horáková',pIdx:5,amount:'1 890 Kč',status:'paid',date:'15.05.2025'},
+    ],
+    pay_methods:[
+      {icon:'💳',name:'Kartou online',count:'2 841 transakcí',amount:'1 248 300 Kč'},
+      {icon:'📱',name:'Apple / Google Pay',count:'1 204 transakcí',amount:'524 800 Kč'},
+      {icon:'🏦',name:'Bankovní převod',count:'486 transakcí',amount:'312 400 Kč'},
+      {icon:'💵',name:'Hotově',count:'298 transakcí',amount:'98 200 Kč'},
+    ],
+    pay_kpi:['Celkový obrat','Průměrná platba','Úspěšnost','Vrácení'],
+    pay_kpi_vals:['2 183 700 Kč','412 Kč','97.2%','2.8%'],
+    pay_kpi_icons:['💰','📊','✅','🔄'],
+    pay_recent:[
+      {id:'TXN-8821',name:'Tomáš Novák',amount:'+32 490 Kč',method:'💳',status:'paid'},
+      {id:'TXN-8820',name:'Jana Horáková',amount:'+28 990 Kč',method:'📱',status:'paid'},
+      {id:'TXN-8819',name:'Petr Svoboda',amount:'+5 990 Kč',method:'💳',status:'pending'},
+      {id:'TXN-8818',name:'Martin Krejčí',amount:'-32 490 Kč',method:'🏦',status:'cancelled'},
+      {id:'TXN-8817',name:'Lucie Dvořáková',amount:'+28 990 Kč',method:'📱',status:'paid'},
+    ],
+    settings_items:[
+      {icon:'🏪',label:'Název obchodu',value:'ShopMetrics Demo'},
+      {icon:'🌍',label:'Výchozí jazyk',value:'Čeština'},
+      {icon:'💱',label:'Měna',value:'CZK — Česká koruna'},
+      {icon:'📧',label:'Email pro notifikace',value:'admin@shopmetrics.cz'},
+      {icon:'🔔',label:'Notifikace objednávek',value:'Zapnuto'},
+      {icon:'🔐',label:'Dvoufaktorové ověření',value:'Vypnuto'},
+      {icon:'📦',label:'Auto-archivace objednávek',value:'Po 90 dnech'},
+      {icon:'🎨',label:'Téma rozhraní',value:'Tmavé'},
+    ],
+    stock_ok:'skladem',stock_low:'málo',stock_out:'vyprodáno',
+    customers_orders:'objednávek',customers_spent:'utraceno',
+    screen_titles:{dashboard:'Přehled prodejů',orders:'Objednávky',products:'Produkty',customers:'Zákazníci',payments:'Platby',settings:'Konfigurace'},
+  },
+  en:{
+    nav_main:'Main',nav_dashboard:'Dashboard',nav_store:'Store',nav_orders:'Orders',nav_products:'Products',nav_customers:'Customers',nav_finance:'Finance',nav_payments:'Payments',nav_settings:'Settings',nav_config:'Configuration',
+    user_role:'Administrator',topbar_sub:'updated just now',
+    chart_sales_title:'Revenue Over Time',chart_sales_sub:'Daily turnover',legend_revenue:'Revenue',legend_orders:'Orders',
+    chart_cat_title:'Categories',chart_cat_sub:'Revenue share',donut_label:'total',
+    regions_title:'Sales by Region',regions_sub:'% of revenue',top_title:'Top Products',top_sub:'Best-selling',
+    orders_sub:'Order management',products_sub:'Product catalog',customers_sub:'Registered users',
+    th_customer:'Customer',th_product:'Product',th_amount:'Amount',th_status:'Status',btn_view:'View',
+    pay_methods_title:'Payment Methods',pay_methods_sub:'Transaction breakdown',pay_recent_title:'Recent Transactions',pay_recent_sub:'Payment overview',
+    settings_sub:'System configuration',
+    kpi_labels:['Total Revenue','Orders','Avg. Order Value','Conversion'],
+    status:{paid:'Paid',pending:'Pending',cancelled:'Cancelled',shipped:'Shipped'},
+    months:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+    categories:['Electronics','Clothing','Food & Drink','Home','Sports'],
+    regions:['Prague','Brno','Ostrava','Pilsen','Liberec'],
+    products:[
+      {emoji:'💻',name:'MacBook Pro 14"',cat:'Electronics',price:'32 490 Kč',stock:14},
+      {emoji:'📱',name:'iPhone 15 Pro',cat:'Electronics',price:'28 990 Kč',stock:32},
+      {emoji:'🎧',name:'AirPods Pro',cat:'Electronics',price:'5 990 Kč',stock:87},
+      {emoji:'⌨️',name:'Mech. Keyboard',cat:'Peripherals',price:'3 290 Kč',stock:45},
+      {emoji:'🖥️',name:'4K Monitor 27"',cat:'Peripherals',price:'14 990 Kč',stock:8},
+      {emoji:'🖱️',name:'Gaming Mouse',cat:'Peripherals',price:'1 890 Kč',stock:63},
+      {emoji:'📷',name:'Sony Camera',cat:'Electronics',price:'42 900 Kč',stock:5},
+      {emoji:'🔋',name:'Power Bank 20k',cat:'Accessories',price:'1 290 Kč',stock:124},
+    ],
+    top_products:[{emoji:'💻',name:'MacBook Pro 14"',sold:'142 pcs'},{emoji:'📱',name:'iPhone 15 Pro',sold:'289 pcs'},{emoji:'🎧',name:'AirPods Pro',sold:'534 pcs'},{emoji:'⌨️',name:'Mech. Keyboard',sold:'98 pcs'}],
+    customers:[
+      {name:'Thomas Novak',email:'t.novak@email.cz',orders:12,spent:'142 800 Kč',color:'#4d9fff'},
+      {name:'Jane Horak',email:'j.horakova@email.cz',orders:8,spent:'98 400 Kč',color:'#b57aff'},
+      {name:'Peter Svoboda',email:'p.svoboda@email.cz',orders:24,spent:'287 600 Kč',color:'#00e5a0'},
+      {name:'Eva Prochazka',email:'e.prochazkova@seznam.cz',orders:5,spent:'44 200 Kč',color:'#ffd166'},
+      {name:'Martin Krejci',email:'m.krejci@gmail.com',orders:17,spent:'198 100 Kč',color:'#ff4d6d'},
+      {name:'Lucy Dvorak',email:'l.dvorakova@email.cz',orders:31,spent:'412 300 Kč',color:'#00e5a0'},
+    ],
+    orders:[
+      {id:'#10482',customer:'Thomas Novak',pIdx:0,amount:'32 490 Kč',status:'paid',date:'19.05.2025'},
+      {id:'#10481',customer:'Jane Horak',pIdx:1,amount:'28 990 Kč',status:'shipped',date:'18.05.2025'},
+      {id:'#10480',customer:'Peter Svoboda',pIdx:2,amount:'5 990 Kč',status:'pending',date:'18.05.2025'},
+      {id:'#10479',customer:'Eva Prochazka',pIdx:3,amount:'3 290 Kč',status:'paid',date:'17.05.2025'},
+      {id:'#10478',customer:'Martin Krejci',pIdx:0,amount:'32 490 Kč',status:'cancelled',date:'17.05.2025'},
+      {id:'#10477',customer:'Lucy Dvorak',pIdx:1,amount:'28 990 Kč',status:'paid',date:'16.05.2025'},
+      {id:'#10476',customer:'Thomas Novak',pIdx:4,amount:'14 990 Kč',status:'shipped',date:'16.05.2025'},
+      {id:'#10475',customer:'Jane Horak',pIdx:5,amount:'1 890 Kč',status:'paid',date:'15.05.2025'},
+    ],
+    pay_methods:[
+      {icon:'💳',name:'Card Online',count:'2 841 transactions',amount:'1 248 300 Kč'},
+      {icon:'📱',name:'Apple / Google Pay',count:'1 204 transactions',amount:'524 800 Kč'},
+      {icon:'🏦',name:'Bank Transfer',count:'486 transactions',amount:'312 400 Kč'},
+      {icon:'💵',name:'Cash',count:'298 transactions',amount:'98 200 Kč'},
+    ],
+    pay_kpi:['Total Turnover','Avg. Payment','Success Rate','Refunds'],
+    pay_kpi_vals:['2 183 700 Kč','412 Kč','97.2%','2.8%'],
+    pay_kpi_icons:['💰','📊','✅','🔄'],
+    pay_recent:[
+      {id:'TXN-8821',name:'Thomas Novak',amount:'+32 490 Kč',method:'💳',status:'paid'},
+      {id:'TXN-8820',name:'Jane Horak',amount:'+28 990 Kč',method:'📱',status:'paid'},
+      {id:'TXN-8819',name:'Peter Svoboda',amount:'+5 990 Kč',method:'💳',status:'pending'},
+      {id:'TXN-8818',name:'Martin Krejci',amount:'-32 490 Kč',method:'🏦',status:'cancelled'},
+      {id:'TXN-8817',name:'Lucy Dvorak',amount:'+28 990 Kč',method:'📱',status:'paid'},
+    ],
+    settings_items:[
+      {icon:'🏪',label:'Store Name',value:'ShopMetrics Demo'},
+      {icon:'🌍',label:'Default Language',value:'English'},
+      {icon:'💱',label:'Currency',value:'CZK — Czech Koruna'},
+      {icon:'📧',label:'Notification Email',value:'admin@shopmetrics.cz'},
+      {icon:'🔔',label:'Order Notifications',value:'Enabled'},
+      {icon:'🔐',label:'Two-Factor Auth',value:'Disabled'},
+      {icon:'📦',label:'Auto-Archive Orders',value:'After 90 days'},
+      {icon:'🎨',label:'Interface Theme',value:'Dark'},
+    ],
+    stock_ok:'in stock',stock_low:'low stock',stock_out:'out of stock',
+    customers_orders:'orders',customers_spent:'spent',
+    screen_titles:{dashboard:'Sales Overview',orders:'Orders',products:'Products',customers:'Customers',payments:'Payments',settings:'Configuration'},
+  },
+  ru:{
+    nav_main:'Главное',nav_dashboard:'Дашборд',nav_store:'Магазин',nav_orders:'Заказы',nav_products:'Товары',nav_customers:'Клиенты',nav_finance:'Финансы',nav_payments:'Платежи',nav_settings:'Настройки',nav_config:'Конфигурация',
+    user_role:'Администратор',topbar_sub:'обновлено только что',
+    chart_sales_title:'Выручка по времени',chart_sales_sub:'Дневной оборот',legend_revenue:'Выручка',legend_orders:'Заказы',
+    chart_cat_title:'Категории',chart_cat_sub:'Доля выручки',donut_label:'итого',
+    regions_title:'Продажи по регионам',regions_sub:'% от оборота',top_title:'Топ товары',top_sub:'Самые продаваемые',
+    orders_sub:'Управление заказами',products_sub:'Каталог товаров',customers_sub:'Зарегистрированные пользователи',
+    th_customer:'Клиент',th_product:'Товар',th_amount:'Сумма',th_status:'Статус',btn_view:'Детали',
+    pay_methods_title:'Способы оплаты',pay_methods_sub:'Распределение транзакций',pay_recent_title:'Последние транзакции',pay_recent_sub:'Обзор платежей',
+    settings_sub:'Настройки системы',
+    kpi_labels:['Общая выручка','Заказы','Средний чек','Конверсия'],
+    status:{paid:'Оплачено',pending:'Ожидание',cancelled:'Отменено',shipped:'Отправлено'},
+    months:['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'],
+    categories:['Электроника','Одежда','Еда и напитки','Дом','Спорт'],
+    regions:['Прага','Брно','Острава','Пльзень','Либерец'],
+    products:[
+      {emoji:'💻',name:'MacBook Pro 14"',cat:'Электроника',price:'32 490 Kč',stock:14},
+      {emoji:'📱',name:'iPhone 15 Pro',cat:'Электроника',price:'28 990 Kč',stock:32},
+      {emoji:'🎧',name:'AirPods Pro',cat:'Электроника',price:'5 990 Kč',stock:87},
+      {emoji:'⌨️',name:'Мех. клавиатура',cat:'Периферия',price:'3 290 Kč',stock:45},
+      {emoji:'🖥️',name:'Монитор 4K 27"',cat:'Периферия',price:'14 990 Kč',stock:8},
+      {emoji:'🖱️',name:'Игровая мышь',cat:'Периферия',price:'1 890 Kč',stock:63},
+      {emoji:'📷',name:'Фотоаппарат Sony',cat:'Электроника',price:'42 900 Kč',stock:5},
+      {emoji:'🔋',name:'Power Bank 20k',cat:'Аксессуары',price:'1 290 Kč',stock:124},
+    ],
+    top_products:[{emoji:'💻',name:'MacBook Pro 14"',sold:'142 шт'},{emoji:'📱',name:'iPhone 15 Pro',sold:'289 шт'},{emoji:'🎧',name:'AirPods Pro',sold:'534 шт'},{emoji:'⌨️',name:'Мех. клавиатура',sold:'98 шт'}],
+    customers:[
+      {name:'Томаш Новак',email:'t.novak@email.cz',orders:12,spent:'142 800 Kč',color:'#4d9fff'},
+      {name:'Яна Горакова',email:'j.horakova@email.cz',orders:8,spent:'98 400 Kč',color:'#b57aff'},
+      {name:'Петр Свобода',email:'p.svoboda@email.cz',orders:24,spent:'287 600 Kč',color:'#00e5a0'},
+      {name:'Ева Прохазкова',email:'e.prochazkova@seznam.cz',orders:5,spent:'44 200 Kč',color:'#ffd166'},
+      {name:'Мартин Крейчи',email:'m.krejci@gmail.com',orders:17,spent:'198 100 Kč',color:'#ff4d6d'},
+      {name:'Люси Дворакова',email:'l.dvorakova@email.cz',orders:31,spent:'412 300 Kč',color:'#00e5a0'},
+    ],
+    orders:[
+      {id:'#10482',customer:'Томаш Новак',pIdx:0,amount:'32 490 Kč',status:'paid',date:'19.05.2025'},
+      {id:'#10481',customer:'Яна Горакова',pIdx:1,amount:'28 990 Kč',status:'shipped',date:'18.05.2025'},
+      {id:'#10480',customer:'Петр Свобода',pIdx:2,amount:'5 990 Kč',status:'pending',date:'18.05.2025'},
+      {id:'#10479',customer:'Ева Прохазкова',pIdx:3,amount:'3 290 Kč',status:'paid',date:'17.05.2025'},
+      {id:'#10478',customer:'Мартин Крейчи',pIdx:0,amount:'32 490 Kč',status:'cancelled',date:'17.05.2025'},
+      {id:'#10477',customer:'Люси Дворакова',pIdx:1,amount:'28 990 Kč',status:'paid',date:'16.05.2025'},
+      {id:'#10476',customer:'Томаш Новак',pIdx:4,amount:'14 990 Kč',status:'shipped',date:'16.05.2025'},
+      {id:'#10475',customer:'Яна Горакова',pIdx:5,amount:'1 890 Kč',status:'paid',date:'15.05.2025'},
+    ],
+    pay_methods:[
+      {icon:'💳',name:'Картой онлайн',count:'2 841 транзакция',amount:'1 248 300 Kč'},
+      {icon:'📱',name:'Apple / Google Pay',count:'1 204 транзакции',amount:'524 800 Kč'},
+      {icon:'🏦',name:'Банковский перевод',count:'486 транзакций',amount:'312 400 Kč'},
+      {icon:'💵',name:'Наличными',count:'298 транзакций',amount:'98 200 Kč'},
+    ],
+    pay_kpi:['Общий оборот','Средний платёж','Успешность','Возвраты'],
+    pay_kpi_vals:['2 183 700 Kč','412 Kč','97.2%','2.8%'],
+    pay_kpi_icons:['💰','📊','✅','🔄'],
+    pay_recent:[
+      {id:'TXN-8821',name:'Томаш Новак',amount:'+32 490 Kč',method:'💳',status:'paid'},
+      {id:'TXN-8820',name:'Яна Горакова',amount:'+28 990 Kč',method:'📱',status:'paid'},
+      {id:'TXN-8819',name:'Петр Свобода',amount:'+5 990 Kč',method:'💳',status:'pending'},
+      {id:'TXN-8818',name:'Мартин Крейчи',amount:'-32 490 Kč',method:'🏦',status:'cancelled'},
+      {id:'TXN-8817',name:'Люси Дворакова',amount:'+28 990 Kč',method:'📱',status:'paid'},
+    ],
+    settings_items:[
+      {icon:'🏪',label:'Название магазина',value:'ShopMetrics Demo'},
+      {icon:'🌍',label:'Язык по умолчанию',value:'Русский'},
+      {icon:'💱',label:'Валюта',value:'CZK — Чешская крона'},
+      {icon:'📧',label:'Email для уведомлений',value:'admin@shopmetrics.cz'},
+      {icon:'🔔',label:'Уведомления о заказах',value:'Включено'},
+      {icon:'🔐',label:'Двухфакторная авторизация',value:'Отключено'},
+      {icon:'📦',label:'Авто-архивация заказов',value:'Через 90 дней'},
+      {icon:'🎨',label:'Тема интерфейса',value:'Тёмная'},
+    ],
+    stock_ok:'в наличии',stock_low:'мало',stock_out:'нет в наличии',
+    customers_orders:'заказов',customers_spent:'потрачено',
+    screen_titles:{dashboard:'Обзор продаж',orders:'Заказы',products:'Товары',customers:'Клиенты',payments:'Платежи',settings:'Конфигурация'},
+  },
+};
+
+const PERIODS = {
+  7:{revenue:'284 500 Kč',orders:'1 247',avg:'228 Kč',conv:'3.8%',deltas:['+12.4%','+8.1%','+5.2%','-1.3%'],dirs:['up','up','up','down'],salesData:[38000,52000,41000,67000,58000,72000,45000],ordersData:[142,198,167,241,210,265,178],donut:[42,23,15,12,8],donutTotal:'284 500',regions:[78,54,38,29,21],revenues:['124 500 Kč','78 200 Kč','48 900 Kč','21 400 Kč','11 500 Kč'],topRevs:['1 024 500 Kč','874 200 Kč','698 400 Kč','312 100 Kč']},
+  30:{revenue:'1 248 300 Kč',orders:'5 831',avg:'214 Kč',conv:'4.2%',deltas:['+18.7%','+14.3%','+2.8%','+0.6%'],dirs:['up','up','up','up'],salesData:[62000,55000,78000,91000,68000,84000,103000,77000,89000,112000,95000,108000,72000,88000,124000,98000,110000,87000,93000,116000,74000,89000,105000,92000,118000,86000,97000,122000,108000,115000],ordersData:[220,195,270,310,240,290,360,268,312,390,335,378,251,308,432,342,384,305,325,408,261,313,368,323,415,302,341,428,378,403],donut:[38,27,18,11,6],donutTotal:'1 248 300',regions:[82,61,44,33,27],revenues:['548 200 Kč','342 100 Kč','198 400 Kč','98 700 Kč','60 900 Kč'],topRevs:['3 124 500 Kč','2 874 200 Kč','1 698 400 Kč','912 100 Kč']},
+  90:{revenue:'3 847 200 Kč',orders:'18 204',avg:'211 Kč',conv:'4.5%',deltas:['+24.1%','+21.6%','+1.4%','+1.2%'],dirs:['up','up','up','up'],salesData:[210000,198000,245000,312000,287000,334000,298000,356000,401000,378000,425000,403000],ordersData:[820,778,960,1220,1125,1310,1170,1395,1580,1490,1680,1590],donut:[35,29,20,10,6],donutTotal:'3 847 200',regions:[85,64,48,36,29],revenues:['1 698 100 Kč','1 054 700 Kč','612 300 Kč','308 400 Kč','173 700 Kč'],topRevs:['8 124 500 Kč','6 874 200 Kč','4 698 400 Kč','2 912 100 Kč']},
+};
+
+let lang='cs', period=7, currentScreen='dashboard', salesInst=null, donutInst=null;
+
+Chart.defaults.color='#8892aa';
+Chart.defaults.font.family="'DM Mono', monospace";
+Chart.defaults.font.size=11;
+
+// НАВИГАЦИЯ
+function goTo(screen, el) {
+  currentScreen = screen;
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-'+screen).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(i=>i.classList.remove('active'));
+  if(el) el.classList.add('active');
+  document.getElementById('period-filter').style.display = screen==='dashboard'?'flex':'none';
+  document.getElementById('topbar-title').textContent = I18N[lang].screen_titles[screen]||'';
+  if(screen==='dashboard') renderDashboard();
+  else if(screen==='orders') renderOrders('');
+  else if(screen==='products') renderProducts();
+  else if(screen==='customers') renderCustomers();
+  else if(screen==='payments') renderPayments();
+  else if(screen==='settings') renderSettings();
+}
+
+// ЯЗЫК
+function setLang(l){
+  lang=l;
+  document.querySelectorAll('.lang-btn').forEach(b=>b.classList.toggle('active',b.textContent.toLowerCase()===l));
+  document.getElementById('topbar-sub').textContent=I18N[lang].topbar_sub;
+  applyI18n();
+  document.getElementById('topbar-title').textContent=I18N[lang].screen_titles[currentScreen]||'';
+  renderCurrentScreen();
+}
+
+function applyI18n(){
+  document.querySelectorAll('[data-i18n]').forEach(el=>{
+    const v=I18N[lang][el.getAttribute('data-i18n')];
+    if(v) el.textContent=v;
+  });
+}
+
+// ПЕРИОД
+function setPeriod(p){
+  period=p;
+  document.querySelectorAll('.period-btn').forEach(b=>b.classList.toggle('active',b.textContent.trim()==p));
+  renderDashboard();
+}
+
+function renderCurrentScreen(){
+  if(currentScreen==='dashboard') renderDashboard();
+  else if(currentScreen==='orders') renderOrders('');
+  else if(currentScreen==='products') renderProducts();
+  else if(currentScreen==='customers') renderCustomers();
+  else if(currentScreen==='payments') renderPayments();
+  else if(currentScreen==='settings') renderSettings();
+}
+
+// ===== DASHBOARD =====
+function renderDashboard(){
+  renderKPI(); renderSalesChart(); renderDonutChart(); renderRegions(); renderTopProducts();
+}
+
+function renderKPI(){
+  const p=PERIODS[period], labels=I18N[lang].kpi_labels;
+  const icons=['💰','📦','🧾','🎯'], colors=['green','blue','yellow','violet'];
+  const vals=[p.revenue,p.orders,p.avg,p.conv];
+  document.getElementById('kpi-grid').innerHTML=icons.map((icon,i)=>`
+    <div class="kpi-card ${colors[i]}">
+      <div class="kpi-head"><div class="kpi-icon">${icon}</div><div class="kpi-delta ${p.dirs[i]}">${p.deltas[i]}</div></div>
+      <div class="kpi-value">${vals[i]}</div><div class="kpi-label">${labels[i]}</div>
+    </div>`).join('');
+}
+
+function getSalesLabels(){
+  if(period===7) return ['Po','Út','St','Čt','Pá','So','Ne'];
+  if(period===30) return Array.from({length:30},(_,i)=>i+1+'.');
+  return I18N[lang].months;
+}
+
+function renderSalesChart(){
+  const p=PERIODS[period], ctx=document.getElementById('salesChart').getContext('2d');
+  if(salesInst) salesInst.destroy();
+  const gG=ctx.createLinearGradient(0,0,0,210); gG.addColorStop(0,'rgba(0,229,160,0.22)'); gG.addColorStop(1,'rgba(0,229,160,0)');
+  const gB=ctx.createLinearGradient(0,0,0,210); gB.addColorStop(0,'rgba(77,159,255,0.18)'); gB.addColorStop(1,'rgba(77,159,255,0)');
+  salesInst=new Chart(ctx,{type:'line',data:{labels:getSalesLabels(),datasets:[
+    {label:I18N[lang].legend_revenue,data:p.salesData,borderColor:'#00e5a0',backgroundColor:gG,borderWidth:2,pointRadius:period===90?2:4,pointBackgroundColor:'#00e5a0',pointBorderColor:'#0d0f14',pointBorderWidth:2,tension:.4,fill:true,yAxisID:'y'},
+    {label:I18N[lang].legend_orders,data:p.ordersData,borderColor:'#4d9fff',backgroundColor:gB,borderWidth:2,pointRadius:period===90?2:4,pointBackgroundColor:'#4d9fff',pointBorderColor:'#0d0f14',pointBorderWidth:2,tension:.4,fill:true,yAxisID:'y1'},
+  ]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+    plugins:{legend:{display:false},tooltip:{backgroundColor:'#1a1e28',borderColor:'rgba(255,255,255,0.08)',borderWidth:1,padding:10,titleColor:'#f0f2f8',bodyColor:'#8892aa',callbacks:{label:c=>c.datasetIndex===0?' '+c.parsed.y.toLocaleString()+' Kč':' '+c.parsed.y}}},
+    scales:{x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{maxTicksLimit:10}},y:{position:'left',grid:{color:'rgba(255,255,255,0.04)'},ticks:{callback:v=>(v/1000)+'k'}},y1:{position:'right',grid:{drawOnChartArea:false},ticks:{color:'#4d9fff'}}}}
+  });
+}
+
+function renderDonutChart(){
+  const p=PERIODS[period], cats=I18N[lang].categories, clrs=['#00e5a0','#4d9fff','#ffd166','#b57aff','#ff4d6d'];
+  const ctx=document.getElementById('donutChart').getContext('2d');
+  if(donutInst) donutInst.destroy();
+  donutInst=new Chart(ctx,{type:'doughnut',data:{labels:cats,datasets:[{data:p.donut,backgroundColor:clrs,borderColor:'#13161e',borderWidth:3,hoverOffset:6}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'68%',plugins:{legend:{display:false},tooltip:{backgroundColor:'#1a1e28',borderColor:'rgba(255,255,255,0.08)',borderWidth:1,callbacks:{label:c=>' '+c.parsed+'%'}}}}});
+  document.getElementById('donut-val').textContent=p.donutTotal;
+  document.getElementById('donut-legend').innerHTML=cats.map((c,i)=>`
+    <div class="donut-legend-item"><div class="donut-legend-color" style="background:${clrs[i]}"></div><span class="donut-legend-name">${c}</span><span class="donut-legend-val">${p.donut[i]}%</span></div>`).join('');
+}
+
+function renderRegions(){
+  const p=PERIODS[period], regs=I18N[lang].regions, clrs=['var(--green)','var(--blue)','var(--yellow)','var(--violet)','var(--red)'];
+  document.getElementById('regions-list').innerHTML=regs.map((r,i)=>`
+    <div><div class="progress-header"><span class="progress-name">${r}</span><span class="progress-val">${p.revenues[i]}</span></div>
+    <div class="progress-bar"><div class="progress-fill" style="width:${p.regions[i]}%;background:${clrs[i]}"></div></div></div>`).join('');
+}
+
+function renderTopProducts(){
+  const p=PERIODS[period], prds=I18N[lang].top_products;
+  document.getElementById('top-products').innerHTML=prds.map((pr,i)=>`
+    <div class="top-item"><div class="top-rank">#${i+1}</div><div class="top-emoji">${pr.emoji}</div>
+    <div class="top-info"><div class="top-name">${pr.name}</div><div class="top-sold">${pr.sold}</div></div>
+    <div class="top-revenue">${p.topRevs[i]}</div></div>`).join('');
+}
+
+// ===== ЗАКАЗЫ =====
+function renderOrders(filter){
+  const orders=I18N[lang].orders, products=I18N[lang].products, statuses=I18N[lang].status;
+  const bMap={paid:'badge-green',pending:'badge-yellow',cancelled:'badge-red',shipped:'badge-blue'};
+  const dMap={paid:'●',pending:'◌',cancelled:'✕',shipped:'→'};
+  const filtered=filter?orders.filter(o=>o.customer.toLowerCase().includes(filter.toLowerCase())||o.id.includes(filter)):orders;
+  document.getElementById('orders-body').innerHTML=filtered.length
+    ? filtered.map(o=>`
+      <div class="tbl-row" style="grid-template-columns:1.8fr 1.2fr 1fr 1fr 100px">
+        <div><div class="td-main">${o.customer}</div><div class="td-sub td-mono">${o.id} · ${o.date}</div></div>
+        <div class="td">${products[o.pIdx].emoji} ${products[o.pIdx].name}</div>
+        <div class="td-amount">${o.amount}</div>
+        <div><span class="badge ${bMap[o.status]}">${dMap[o.status]} ${statuses[o.status]}</span></div>
+        <div><button class="btn-sm">${I18N[lang].btn_view}</button></div>
+      </div>`).join('')
+    : '<div style="padding:24px 20px;color:var(--text-muted);font-size:13px">— 0 výsledků —</div>';
+}
+function filterOrders(v){ renderOrders(v); }
+
+// ===== ТОВАРЫ =====
+function renderProducts(){
+  const prds=I18N[lang].products;
+  const sColor=s=>s>20?'var(--green)':s>5?'var(--yellow)':'var(--red)';
+  const sLabel=s=>s>20?I18N[lang].stock_ok:s>5?I18N[lang].stock_low:I18N[lang].stock_out;
+  document.getElementById('products-grid').innerHTML=prds.map(p=>`
+    <div class="product-card"><div class="product-emoji">${p.emoji}</div>
+    <div class="product-name">${p.name}</div><div class="product-cat">${p.cat}</div>
+    <div class="product-price">${p.price}</div>
+    <div class="product-stock"><div class="stock-dot" style="background:${sColor(p.stock)}"></div>
+    <span style="color:${sColor(p.stock)}">${sLabel(p.stock)}</span>
+    <span style="color:var(--text-muted);margin-left:4px">(${p.stock})</span></div></div>`).join('');
+}
+
+// ===== КЛИЕНТЫ =====
+function renderCustomers(){
+  const custs=I18N[lang].customers;
+  document.getElementById('customers-grid').innerHTML=custs.map(c=>`
+    <div class="customer-card">
+      <div class="customer-avatar" style="background:linear-gradient(135deg,${c.color},${c.color}88)">${c.name.charAt(0)}</div>
+      <div class="customer-name">${c.name}</div><div class="customer-email">${c.email}</div>
+      <div class="customer-stats">
+        <div><div class="cstat-val">${c.orders}</div><div class="cstat-label">${I18N[lang].customers_orders}</div></div>
+        <div><div class="cstat-val" style="color:var(--green)">${c.spent}</div><div class="cstat-label">${I18N[lang].customers_spent}</div></div>
+      </div>
+    </div>`).join('');
+}
+
+// ===== ПЛАТЕЖИ =====
+function renderPayments(){
+  const kL=I18N[lang].pay_kpi, kV=I18N[lang].pay_kpi_vals, kI=I18N[lang].pay_kpi_icons;
+  const kC=['green','blue','green','red'];
+  document.getElementById('payments-kpi').innerHTML=kL.map((l,i)=>`
+    <div class="kpi-card ${kC[i]}"><div class="kpi-head"><div class="kpi-icon">${kI[i]}</div></div>
+    <div class="kpi-value">${kV[i]}</div><div class="kpi-label">${l}</div></div>`).join('');
+  const methods=I18N[lang].pay_methods;
+  document.getElementById('pay-methods').innerHTML=methods.map(m=>`
+    <div class="pay-method-item"><div class="pay-icon">${m.icon}</div>
+    <div class="pay-info"><div class="pay-name">${m.name}</div><div class="pay-count">${m.count}</div></div>
+    <div class="pay-amount">${m.amount}</div></div>`).join('');
+  const bMap={paid:'badge-green',pending:'badge-yellow',cancelled:'badge-red'};
+  const statuses=I18N[lang].status;
+  document.getElementById('pay-recent-list').innerHTML=I18N[lang].pay_recent.map(r=>`
+    <div class="pay-method-item"><div class="pay-icon">${r.method}</div>
+    <div class="pay-info"><div class="pay-name">${r.name}</div><div class="pay-count" style="font-family:var(--mono);font-size:10px">${r.id}</div></div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+      <div style="font-family:var(--mono);font-size:13px;font-weight:700;color:${r.amount.startsWith('-')?'var(--red)':'var(--green)'}">${r.amount}</div>
+      <span class="badge ${bMap[r.status]}">${statuses[r.status]}</span>
+    </div></div>`).join('');
+}
+
+// ===== НАСТРОЙКИ =====
+function renderSettings(){
+  const items=I18N[lang].settings_items;
+  document.getElementById('settings-list').innerHTML=items.map((s,i)=>`
+    <div style="display:flex;align-items:center;gap:14px;padding:14px 0;${i<items.length-1?'border-bottom:1px solid var(--border)':''}">
+      <div style="font-size:20px;width:28px;text-align:center">${s.icon}</div>
+      <div style="flex:1"><div style="font-size:13px;font-weight:600;color:var(--text)">${s.label}</div></div>
+      <div style="font-size:12px;font-family:var(--mono);color:var(--text-dim)">${s.value}</div>
+      <button class="btn-sm">✏️</button>
+    </div>`).join('');
+}
+
+// СТАРТ
+document.addEventListener('DOMContentLoaded',()=>{
+  applyI18n();
+  renderDashboard();
+});
+</script>
+</body>
+</html>
